@@ -270,6 +270,7 @@ export const CreditOrders: React.FC = () => {
         if (response.success && response.data) {
           setSelectedOrder(response.data);
         }
+        await loadOrders();
       } catch (error) {
         console.error("Error refreshing order details:", error);
       } finally {

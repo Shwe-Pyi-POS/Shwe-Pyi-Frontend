@@ -5,6 +5,7 @@ export interface StorefrontProfile {
   type: string;
   locationCode: string;
   locationName: string;
+  storefrontName?: string;
   locationAddress: string;
   locationPhone: string;
   locationEmail?: string | null;

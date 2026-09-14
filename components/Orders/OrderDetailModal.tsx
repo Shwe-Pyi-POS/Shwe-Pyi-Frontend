@@ -14,6 +14,7 @@ import {
   Printer,
   Truck,
   Pencil,
+  DollarSign,
 } from "lucide-react";
 import { Order } from "../../services/Order/fetchOrders";
 import {
@@ -37,6 +38,7 @@ import { AddItemsToOrderModal } from "./AddItemsToOrderModal";
 import { RemoveItemsFromOrderModal } from "./RemoveItemsFromOrderModal";
 import { CustomPrintModal } from "./CustomPrintModal";
 import { TransportFeeEditModal } from "./TransportFeeEditModal";
+import { RecordCreditPaymentModal } from "./RecordCreditPaymentModal";
 import { updateTransportFee } from "../../services/Order/updateTransportFee";
 
 interface OrderDetailModalProps {
@@ -63,6 +65,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
   const [showRemoveItemsModal, setShowRemoveItemsModal] = useState(false);
   const [showCustomPrintModal, setShowCustomPrintModal] = useState(false);
   const [showTransportFeeModal, setShowTransportFeeModal] = useState(false);
+  const [showCreditPaymentModal, setShowCreditPaymentModal] = useState(false);
 
   const handlePrintOrder = () => {
     if (!order) return;
@@ -152,6 +155,13 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
     order?.storefrontId?.locationCode ||
     order?.storefrontId?.storefrontCode ||
     null;
+
+  const isCreditOrder = order?.paymentType?.toLowerCase() === "credit";
+  const creditRemaining =
+    order?.remainingBalance !== undefined && order?.remainingBalance !== null
+      ? order.remainingBalance
+      : Math.max(0, (order?.finalAmount || 0) - (order?.paidAmount || 0));
+  const canPayCredit = isCreditOrder && creditRemaining > 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -544,15 +554,43 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                       </div>
                     );
                   })()}
-                  {order.remainingBalance !== undefined &&
-                    order.remainingBalance > 0 && (
-                      <div className="flex justify-between text-orange-600 font-medium">
-                        <span>Remaining Balance</span>
-                        <span>
-                          {order.remainingBalance?.toLocaleString()} MMK
-                        </span>
+                  {isCreditOrder && (
+                    <div className="flex justify-between items-center text-orange-600 font-medium">
+                      <span>Remaining Balance</span>
+                      <span className="font-bold">
+                        {creditRemaining.toLocaleString()} MMK
+                      </span>
+                    </div>
+                  )}
+                  {isCreditOrder && (
+                    canPayCredit ? (
+                      <div className="pt-3 border-t">
+                        <button
+                          type="button"
+                          onClick={() => setShowCreditPaymentModal(true)}
+                          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all active:scale-[0.99] cursor-pointer"
+                        >
+                          <DollarSign className="w-4 h-4" />
+                          <span>{t("creditDetail.recordPayment") || "Record Payment"}</span>
+                          <span className="bg-emerald-700/70 px-2 py-0.5 rounded text-xs font-normal">
+                            {creditRemaining.toLocaleString()} MMK ကျန်
+                          </span>
+                        </button>
                       </div>
-                    )}
+                    ) : (
+                      <div className="pt-2.5 border-t">
+                        <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-200">
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            {t("creditDetail.orderFullyPaid") || "အော်ဒါအတွက် ငွေအပြည့်ဆပ်ပြီးပါပြီ"}
+                          </span>
+                          <span className="uppercase tracking-wider text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">
+                            Fully Paid
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  )}
                 </div>
               </div>
             </>
@@ -599,6 +637,21 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           order={order}
           onSave={handleSaveTransportFee}
           onClose={() => setShowTransportFeeModal(false)}
+        />
+      )}
+
+      {/* Record Credit Payment Modal */}
+      {showCreditPaymentModal && order && (
+        <RecordCreditPaymentModal
+          isOpen={showCreditPaymentModal}
+          order={order}
+          onClose={() => setShowCreditPaymentModal(false)}
+          onSuccess={() => {
+            setShowCreditPaymentModal(false);
+            if (onOrderUpdate) {
+              onOrderUpdate();
+            }
+          }}
         />
       )}
     </div>

@@ -4,6 +4,7 @@ interface CreateCreditRecordRequest {
   orderId: string;
   paidAmount: number;
   paymentMethod: string;
+  notes?: string;
 }
 
 interface CreateCreditRecordResponse {
