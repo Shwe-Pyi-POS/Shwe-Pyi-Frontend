@@ -211,11 +211,10 @@ export const RecordCreditPaymentModal: React.FC<RecordCreditPaymentModalProps> =
                 type="number"
                 min="1"
                 max={remainingBalance > 0 ? remainingBalance : undefined}
-                className={`w-full text-base font-semibold border rounded-xl p-3 pl-4 pr-16 outline-none transition-all ${
-                  isExceeded
-                    ? "border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-400"
-                    : "border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                }`}
+                className={`w-full text-base font-semibold border rounded-xl p-3 pl-4 pr-16 outline-none transition-all ${isExceeded
+                  ? "border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-400"
+                  : "border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  }`}
                 placeholder={t("creditDetail.enterAmount") || "Enter payment amount"}
                 value={paidAmount}
                 onChange={(e) => {
@@ -247,9 +246,8 @@ export const RecordCreditPaymentModal: React.FC<RecordCreditPaymentModalProps> =
                       {t("creditDetail.remainingAfterPayment") || "Remaining After Payment"}:
                     </span>
                     <span
-                      className={`font-bold ${
-                        remainingAfterPayment === 0 ? "text-emerald-700" : "text-orange-600"
-                      }`}
+                      className={`font-bold ${remainingAfterPayment === 0 ? "text-emerald-700" : "text-orange-600"
+                        }`}
                     >
                       {remainingAfterPayment === 0
                         ? t("creditOrders.statusFullyPaid") || "Fully Paid (၀ MMK)"
@@ -316,7 +314,6 @@ export const RecordCreditPaymentModal: React.FC<RecordCreditPaymentModalProps> =
                 </>
               ) : (
                 <>
-                  <DollarSign className="w-4 h-4" />
                   <span>{t("creditDetail.recordPayment") || "Record Payment"}</span>
                 </>
               )}
