@@ -20,7 +20,7 @@ There is no lint, typecheck, or test script. No formatter config. The project re
 - **State**: React Context (`context/AppContext.tsx`) with localStorage persistence (`services/dataService.ts`). Some data comes from localStorage, some from the API backend — not a clean split.
 - **API**: Axios configured in `services/axios.ts`. Base URL from `VITE_API_BASE_URL` env var. Auth token stored in localStorage, attached to all requests via interceptor. 401 → redirect to `/login`.
 - **i18n**: English + Myanmar via `context/LanguageContext.tsx`. Default language is Myanmar (`my`). Translation keys are dot-separated (e.g. `sales.title`).
-- **Styling**: Tailwind CSS loaded via CDN in `index.html` (not PostCSS). Custom theme colors defined inline in `tailwind.config` inside the HTML. Use the `brand`, `primary`, `btn`, `status` color tokens.
+- **Styling**: Tailwind CSS v3 bundled via PostCSS (`tailwind.config.js`, `postcss.config.js`, `index.css`). Custom theme colors (`brand`, `primary`, `btn`, `status`) configured in `tailwind.config.js`.
 - **Deploy**: Netlify (SPA redirect in `netlify.toml`). No CI workflows in this repo.
 - **AI Chat**: `pages/AIChat.tsx` + `services/Chatbot/` use the Vercel AI SDK (`ai` + `@ai-sdk/react`). `vite.config.ts` exposes `GEMINI_API_KEY` as `process.env.API_KEY` and `process.env.GEMINI_API_KEY`.
 
