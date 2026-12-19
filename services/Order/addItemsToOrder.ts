@@ -8,6 +8,7 @@ export interface AddItemToOrderRequest {
 }
 
 export interface AddItemsToOrderPayload {
+  expectedVersion?: number;
   items: AddItemToOrderRequest[];
   subTotal: number;
   tax: number;
@@ -19,6 +20,7 @@ export interface AddItemsToOrderPayload {
 
 interface AddItemsToOrderResponse {
   success: boolean;
+  status?: number;
   message: string;
   data?: Order;
 }
@@ -34,6 +36,9 @@ export const addItemsToOrder = async (
     console.error("Error adding items to order:", error);
 
     if (axios.isAxiosError(error)) {
+      if (error.response?.status === 403 || error.response?.status === 409) {
+        return { success: false, status: error.response.status, message: error.response.data.message };
+      }
       if (
         error.response &&
         error.response.headers["content-type"] &&

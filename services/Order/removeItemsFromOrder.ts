@@ -1,8 +1,9 @@
 import axios from "../axios";
 import { Order } from "./fetchOrders";
-import { AddItemToOrderRequest, AddItemsToOrderPayload } from "./addItemsToOrder";
+import { AddItemToOrderRequest } from "./addItemsToOrder";
 
 export interface RemoveItemsFromOrderPayload {
+  expectedVersion?: number;
   items: AddItemToOrderRequest[]; // Quantity should be negative
   subTotal: number;
   tax: number;
@@ -14,6 +15,7 @@ export interface RemoveItemsFromOrderPayload {
 
 interface RemoveItemsFromOrderResponse {
   success: boolean;
+  status?: number;
   message: string;
   data?: Order;
 }
@@ -29,6 +31,9 @@ export const removeItemsFromOrder = async (
     console.error("Error removing items from order:", error);
 
     if (axios.isAxiosError(error)) {
+      if (error.response?.status === 403 || error.response?.status === 409) {
+        return { success: false, status: error.response.status, message: error.response.data.message };
+      }
       if (
         error.response &&
         error.response.headers["content-type"] &&

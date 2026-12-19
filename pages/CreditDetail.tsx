@@ -2159,6 +2159,10 @@ export const CreditDetail: React.FC = () => {
         isOpen={!!(selectedOrder || loadingOrderDetail)}
         loading={loadingOrderDetail}
         order={selectedOrder}
+        onOrderUpdate={() => {
+          if (selectedOrder) handleViewOrder(selectedOrder._id);
+          handleRefreshAll();
+        }}
         onClose={() => {
           setSelectedOrder(null);
           setLoadingOrderDetail(false);

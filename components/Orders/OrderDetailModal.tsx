@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   RefreshCw,
@@ -11,6 +11,7 @@ import {
   User,
   Plus,
   Minus,
+  LockKeyhole,
   Printer,
   Truck,
   Pencil,
@@ -19,6 +20,7 @@ import {
 import { Order } from "../../services/Order/fetchOrders";
 import {
   getStatusColor,
+  getYangonDate,
   getPaymentTypeLabel,
   getPaymentMethodLabel,
   getPaymentTypeColor,
@@ -61,11 +63,62 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
   const navigate = useNavigate();
   const adminData = JSON.parse(localStorage.getItem("adminData") || "{}");
   const userRole = adminData.role;
-  const [showAddItemsModal, setShowAddItemsModal] = useState(false);
-  const [showRemoveItemsModal, setShowRemoveItemsModal] = useState(false);
+  const [itemEditor, setItemEditor] = useState<"add" | "remove" | null>(null);
+  const [today, setToday] = useState(() => getYangonDate(new Date()));
+  const [deniedOrderId, setDeniedOrderId] = useState<string | null>(null);
   const [showCustomPrintModal, setShowCustomPrintModal] = useState(false);
   const [showTransportFeeModal, setShowTransportFeeModal] = useState(false);
   const [showCreditPaymentModal, setShowCreditPaymentModal] = useState(false);
+
+  const isCashier = userRole === "cashier";
+  const showItemActions = order && !order.isDeleted && order.orderStatus === "completed" &&
+    (userRole === "owner" || isCashier);
+  const itemsLocked = isCashier && order && (
+    order._id === deniedOrderId || getYangonDate(new Date(order.createdAt)) !== today
+  );
+
+  useEffect(() => {
+    if (!isOpen || !isCashier) return;
+
+    // Recheck on wake as background tabs can suspend the midnight timer.
+    let timer: number;
+    const syncDay = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      const day = getYangonDate(now);
+      setToday(day);
+      const midnight = Date.parse(`${day}T00:00:00+06:30`);
+      timer = window.setTimeout(syncDay, midnight + 86400000 - now.getTime());
+    };
+    syncDay();
+    window.addEventListener("focus", syncDay);
+    document.addEventListener("visibilitychange", syncDay);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", syncDay);
+      document.removeEventListener("visibilitychange", syncDay);
+    };
+  }, [isOpen, isCashier]);
+
+  useEffect(() => {
+    setItemEditor(null);
+    setDeniedOrderId(null);
+  }, [isOpen, order?._id]);
+
+  useEffect(() => {
+    if (itemsLocked) setItemEditor(null);
+  }, [itemsLocked]);
+
+  const handleEditRejected = (status: number) => {
+    setItemEditor(null);
+    if (status === 403 && isCashier && order) {
+      setDeniedOrderId(order._id);
+      toast.error(t("orders.editItemsTodayOnly"));
+    } else {
+      toast.error(t("orders.orderChanged"));
+    }
+    onOrderUpdate?.();
+  };
 
   const handlePrintOrder = () => {
     if (!order) return;
@@ -165,14 +218,14 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-hidden">
+      <div className="flex flex-col bg-white rounded-xl shadow-2xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-hidden">
         {/* Modal Header */}
-        <div className="flex flex-row justify-between items-start gap-4 p-4 border-b bg-slate-50">
+        <div className="flex flex-wrap justify-between items-center gap-2 p-4 border-b bg-slate-50">
           <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
             <Receipt className="w-5 h-5 text-primary" />
             Order Details
           </h3>
-          <div className="flex flex-row items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {order && (
               <>
                 <button
@@ -193,11 +246,13 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                 </button>
               </>
             )}
-            {order && userRole === "owner" && (
+            {showItemActions && (
               <>
                 <button
-                  onClick={() => setShowRemoveItemsModal(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+                  disabled={loading || !!itemsLocked}
+                  aria-label={t("orders.removeItems")}
+                  onClick={() => setItemEditor("remove")}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-slate-400 disabled:cursor-not-allowed transition-colors text-sm font-medium"
                 >
                   <Minus className="w-4 h-4" />
                   <span className="hidden sm:inline">
@@ -205,8 +260,10 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                   </span>
                 </button>
                 <button
-                  onClick={() => setShowAddItemsModal(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
+                  disabled={loading || !!itemsLocked}
+                  aria-label={t("orders.addItems")}
+                  onClick={() => setItemEditor("add")}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:bg-slate-400 disabled:cursor-not-allowed transition-colors text-sm font-medium"
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">
@@ -225,7 +282,13 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-80px)]">
+        <div className="min-h-0 p-6 overflow-y-auto">
+          {showItemActions && itemsLocked && (
+            <div role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
+              <LockKeyhole className="h-4 w-4 shrink-0" />
+              {t("orders.editItemsTodayOnly")}
+            </div>
+          )}
           {loading ? (
             <div className="flex flex-col items-center justify-center py-12">
               <RefreshCw className="w-8 h-8 animate-spin text-primary mb-3" />
@@ -598,31 +661,25 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
         </div>
       </div>
 
-      {/* Add Items Modal */}
-      <AddItemsToOrderModal
-        isOpen={showAddItemsModal}
-        order={order}
-        onClose={() => setShowAddItemsModal(false)}
-        onSuccess={() => {
-          setShowAddItemsModal(false);
-          if (onOrderUpdate) {
-            onOrderUpdate();
-          }
-        }}
-      />
+      {showItemActions && !itemsLocked && itemEditor === "add" && (
+        <AddItemsToOrderModal
+          isOpen
+          order={order}
+          onClose={() => setItemEditor(null)}
+          onEditRejected={handleEditRejected}
+          onSuccess={onOrderUpdate}
+        />
+      )}
 
-      {/* Remove Items Modal */}
-      <RemoveItemsFromOrderModal
-        isOpen={showRemoveItemsModal}
-        order={order}
-        onClose={() => setShowRemoveItemsModal(false)}
-        onSuccess={() => {
-          setShowRemoveItemsModal(false);
-          if (onOrderUpdate) {
-            onOrderUpdate();
-          }
-        }}
-      />
+      {showItemActions && !itemsLocked && itemEditor === "remove" && (
+        <RemoveItemsFromOrderModal
+          isOpen
+          order={order}
+          onClose={() => setItemEditor(null)}
+          onEditRejected={handleEditRejected}
+          onSuccess={onOrderUpdate}
+        />
+      )}
 
       {/* Custom Print Modal */}
       <CustomPrintModal

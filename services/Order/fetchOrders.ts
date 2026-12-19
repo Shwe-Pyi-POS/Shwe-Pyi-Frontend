@@ -41,6 +41,7 @@ export interface CreditPerson {
 
 export interface Order {
   _id: string;
+  __v?: number;
   orderNumber: string;
   saleType?: "storefront" | "direct-sale";
   customerName?: string | null;

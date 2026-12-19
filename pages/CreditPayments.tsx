@@ -714,7 +714,10 @@ export const CreditPayments: React.FC = () => {
           setSelectedOrder(null);
           setLoadingOrder(false);
         }}
-        onOrderUpdate={() => loadRecords(page)}
+        onOrderUpdate={() => {
+          if (selectedOrder) handleViewOrder(selectedOrder._id);
+          loadRecords(page);
+        }}
       />
 
       {/* Delete Confirmation Modal */}

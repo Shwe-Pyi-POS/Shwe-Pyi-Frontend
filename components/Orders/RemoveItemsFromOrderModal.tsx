@@ -32,12 +32,13 @@ interface RemoveItemsFromOrderModalProps {
   isOpen: boolean;
   order: Order | null;
   onClose: () => void;
+  onEditRejected: (status: number) => void;
   onSuccess?: () => void;
 }
 
 export const RemoveItemsFromOrderModal: React.FC<
   RemoveItemsFromOrderModalProps
-> = ({ isOpen, order, onClose, onSuccess }) => {
+> = ({ isOpen, order, onClose, onEditRejected, onSuccess }) => {
   const { t } = useLanguage();
   const [selectedItems, setSelectedItems] = useState<SelectedItemToRemove[]>(
     [],
@@ -60,7 +61,7 @@ export const RemoveItemsFromOrderModal: React.FC<
     > = {};
 
     try {
-      const response = await fetchStorefrontStock();
+      const response = await fetchStorefrontStock(currentOrder.storefrontId?._id);
       if (response.success && response.data) {
         response.data
           .filter(
@@ -294,6 +295,7 @@ export const RemoveItemsFromOrderModal: React.FC<
       const totals = calculateTotals();
 
       const payload = {
+        expectedVersion: order.__v ?? 0,
         items: itemsToRemove.map((item) =>
           buildOrderProductLine(
             item.inventoryId,
@@ -311,6 +313,11 @@ export const RemoveItemsFromOrderModal: React.FC<
       };
 
       const response = await removeItemsFromOrder(order._id, payload);
+
+      if (response.status === 403 || response.status === 409) {
+        onEditRejected(response.status);
+        return;
+      }
 
       if (response.success) {
         setShowPaidAmountConfirm(false);
