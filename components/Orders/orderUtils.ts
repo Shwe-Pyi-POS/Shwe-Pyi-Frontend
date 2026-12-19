@@ -100,8 +100,14 @@ export const getCreditStatusBadge = (
   }
 };
 
+const yangonCalendar = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Yangon" });
+
+export const getYangonDate = (date: Date) =>
+  Number.isFinite(date.getTime()) ? yangonCalendar.format(date) : "";
+
 export const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleString("en-US", {
+    timeZone: "Asia/Yangon",
     year: "numeric",
     month: "short",
     day: "numeric",

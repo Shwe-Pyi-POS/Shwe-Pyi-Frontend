@@ -761,6 +761,7 @@ export const Reports: React.FC = () => {
       {/* Sale Statistics Tab */}
       {activeTab === "statistics" && (
         <SaleStatisticsTab
+          onOrderUpdate={handleRefresh}
           productSalesStatistics={
             selectedStorefront === "all"
               ? allStorefrontsProductSalesStatistics

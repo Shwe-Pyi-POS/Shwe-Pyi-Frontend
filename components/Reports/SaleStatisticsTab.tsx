@@ -26,6 +26,7 @@ import { OrderDetailModal } from "../Orders/OrderDetailModal";
 import { OrdersPagination } from "../Orders/OrdersPagination";
 
 interface SaleStatisticsTabProps {
+  onOrderUpdate: () => void;
   productSalesStatistics: ProductSalesStatisticsResponse | null;
   loading: boolean;
   startDate: Date | null;
@@ -34,6 +35,7 @@ interface SaleStatisticsTabProps {
 }
 
 export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
+  onOrderUpdate,
   productSalesStatistics,
   loading,
   startDate,
@@ -635,6 +637,11 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
           isOpen={isOrderModalOpen}
           order={selectedViewOrder}
           loading={false}
+          onOrderUpdate={() => {
+            setIsOrderModalOpen(false);
+            handleCloseOrdersModal();
+            onOrderUpdate();
+          }}
           onClose={() => setIsOrderModalOpen(false)}
         />
       </Modal>

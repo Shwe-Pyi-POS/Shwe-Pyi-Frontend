@@ -93,6 +93,7 @@ interface AddItemsToOrderModalProps {
   isOpen: boolean;
   order: Order | null;
   onClose: () => void;
+  onEditRejected: (status: number) => void;
   onSuccess?: () => void;
 }
 
@@ -100,6 +101,7 @@ export const AddItemsToOrderModal: React.FC<AddItemsToOrderModalProps> = ({
   isOpen,
   order,
   onClose,
+  onEditRejected,
   onSuccess,
 }) => {
   // console.log("order", order);
@@ -227,7 +229,7 @@ export const AddItemsToOrderModal: React.FC<AddItemsToOrderModalProps> = ({
 
     setLoadingProducts(true);
     try {
-      const response = await fetchStorefrontStock();
+      const response = await fetchStorefrontStock(order.storefrontId._id);
       if (response.success && response.data) {
         // Filter by order's storefront ID
         const storefrontStockItems = response.data.filter(
@@ -474,6 +476,7 @@ export const AddItemsToOrderModal: React.FC<AddItemsToOrderModalProps> = ({
       const totals = calculateTotals();
 
       const payload = {
+        expectedVersion: order.__v ?? 0,
         items: selectedItems.map((item) =>
           buildOrderProductLine(
             item.inventoryId,
@@ -491,6 +494,11 @@ export const AddItemsToOrderModal: React.FC<AddItemsToOrderModalProps> = ({
       };
 
       const response = await addItemsToOrder(order._id, payload);
+
+      if (response.status === 403 || response.status === 409) {
+        onEditRejected(response.status);
+        return;
+      }
 
       if (response.success) {
         setShowPaidAmountConfirm(false);

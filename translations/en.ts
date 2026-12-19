@@ -292,6 +292,8 @@ export const en = {
     finalAmount: "Final Amount",
     paid: "Paid",
     addItems: "Add Items",
+    editItemsTodayOnly: "You can add or remove items only on today’s orders (Myanmar time).",
+    orderChanged: "This order has changed. Review the latest details and try again.",
     addItemsToOrder: "Add Items to Order",
     searchProducts: "Search products...",
     loadingProducts: "Loading products...",
