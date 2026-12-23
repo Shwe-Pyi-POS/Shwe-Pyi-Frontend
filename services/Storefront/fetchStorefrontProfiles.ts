@@ -31,6 +31,21 @@ interface FetchStorefrontProfilesResponse {
   };
 }
 
+export const fetchActiveStorefronts = async (): Promise<StorefrontProfile[]> => {
+  const storefronts: StorefrontProfile[] = [];
+  let page = 1;
+  while (true) {
+    const { data } = await axios.get<FetchStorefrontProfilesResponse>(
+      "/storefront-profile",
+      { params: { status: "active", sortBy: "_id", sortOrder: "asc", page, limit: 100 } },
+    );
+    if (!data.success) throw new Error(data.message);
+    storefronts.push(...data.data);
+    if (!data.pagination || page >= data.pagination.totalPages) return storefronts;
+    page++;
+  }
+};
+
 export const fetchStorefrontProfiles =
   async (): Promise<FetchStorefrontProfilesResponse> => {
     try {

@@ -778,6 +778,7 @@ export const en = {
     failedToLoadTransfer: "Failed to load Transfers",
   },
   reports: {
+    storefrontRequired: "Ask an administrator to assign a storefront to your account to view sale statistics.",
     title: "Reports",
     storefrontSales: "Storefront POS",
     directSale: "Direct sale",

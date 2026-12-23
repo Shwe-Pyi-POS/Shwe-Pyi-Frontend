@@ -16,6 +16,7 @@ interface ReportsHeaderProps {
   startDate: Date | null;
   endDate: Date | null;
   onDateRangeChange: (startDate: Date | null, endDate: Date | null) => void;
+  fixedStorefront?: boolean;
   fixedStartDate?: boolean;
   singleDate?: boolean;
   reportDataSource: ReportsDataSource;
@@ -31,6 +32,7 @@ export const ReportsHeader: React.FC<ReportsHeaderProps> = ({
   startDate,
   endDate,
   onDateRangeChange,
+  fixedStorefront,
   fixedStartDate,
   singleDate,
   reportDataSource,
@@ -85,11 +87,12 @@ export const ReportsHeader: React.FC<ReportsHeaderProps> = ({
             <option value="direct-sale">{t("reports.directSale")}</option>
           </select>
           <select
+            disabled={fixedStorefront}
             value={selectedStorefront}
             onChange={(e) => onStorefrontChange(e.target.value)}
             className="px-3 py-2 sm:px-4 border rounded-lg focus:ring-2 focus:ring-primary outline-none text-sm sm:text-base bg-white"
           >
-            <option value="all">All Locations</option>
+            {!fixedStorefront && <option value="all">All Locations</option>}
             {storefronts.map((sf) => (
               <option key={sf._id} value={sf._id}>
                 {sf.locationName} ({sf.locationCode})

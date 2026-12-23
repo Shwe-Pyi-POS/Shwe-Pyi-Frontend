@@ -214,7 +214,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             path: "/reports",
             label: t("sidebar.reports"),
             icon: LayoutDashboard,
-            roles: ["admin", "owner"],
+            roles: ["admin", "owner", "cashier"],
           },
         ],
       },

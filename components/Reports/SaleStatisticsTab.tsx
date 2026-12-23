@@ -26,6 +26,7 @@ import { OrderDetailModal } from "../Orders/OrderDetailModal";
 import { OrdersPagination } from "../Orders/OrdersPagination";
 
 interface SaleStatisticsTabProps {
+  cashierView: boolean;
   onOrderUpdate: () => void;
   productSalesStatistics: ProductSalesStatisticsResponse | null;
   loading: boolean;
@@ -35,6 +36,7 @@ interface SaleStatisticsTabProps {
 }
 
 export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
+  cashierView,
   onOrderUpdate,
   productSalesStatistics,
   loading,
@@ -192,6 +194,8 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
   const { data } = productSalesStatistics;
   const { totals, products } = data;
 
+  const showCosts = !cashierView && totals.totalBuyingCost !== undefined;
+
   // Group products by productName for accordion display
   const groupedProducts = products.reduce((acc, product) => {
     const name = product.productName;
@@ -205,7 +209,7 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${showCosts ? "lg:grid-cols-4" : ""}`}>
         <div className="bg-white p-4 rounded-xl shadow border border-blue-100">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 rounded-lg">
@@ -238,37 +242,41 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl shadow border border-orange-100">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-orange-100 rounded-lg">
-              <Package className="w-5 h-5 text-orange-600" />
+        {showCosts && (
+          <>
+            <div className="bg-white p-4 rounded-xl shadow border border-orange-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <Package className="w-5 h-5 text-orange-600" />
+                </div>
+                <div>
+                  <p className="text-slate-500 text-xs uppercase font-bold">
+                    Total Buying Cost
+                  </p>
+                  <p className="text-2xl font-bold text-orange-600">
+                    {(totals.totalBuyingCost || 0).toLocaleString()} MMK
+                  </p>
+                </div>
+              </div>
             </div>
-            <div>
-              <p className="text-slate-500 text-xs uppercase font-bold">
-                Total Buying Cost
-              </p>
-              <p className="text-2xl font-bold text-orange-600">
-                {(totals.totalBuyingCost || 0).toLocaleString()} MMK
-              </p>
-            </div>
-          </div>
-        </div>
 
-        <div className="bg-white p-4 rounded-xl shadow border border-purple-100">
-          <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-lg ${(totals.totalProfit || 0) >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
-              <TrendingUp className={`w-5 h-5 ${(totals.totalProfit || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`} />
+            <div className="bg-white p-4 rounded-xl shadow border border-purple-100">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${(totals.totalProfit || 0) >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
+                  <TrendingUp className={`w-5 h-5 ${(totals.totalProfit || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`} />
+                </div>
+                <div>
+                  <p className="text-slate-500 text-xs uppercase font-bold">
+                    Total Profit
+                  </p>
+                  <p className={`text-2xl font-bold ${(totals.totalProfit || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {(totals.totalProfit || 0).toLocaleString()} MMK
+                  </p>
+                </div>
+              </div>
             </div>
-            <div>
-              <p className="text-slate-500 text-xs uppercase font-bold">
-                Total Profit
-              </p>
-              <p className={`text-2xl font-bold ${(totals.totalProfit || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {(totals.totalProfit || 0).toLocaleString()} MMK
-              </p>
-            </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
       {/* Products Table */}
@@ -295,9 +303,11 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                   <th className="px-4 py-3 font-medium text-slate-600">
                     Category
                   </th>
-                  <th className="px-4 py-3 font-medium text-slate-600 text-right">
-                    Buying Price
-                  </th>
+                  {showCosts && (
+                    <th className="px-4 py-3 font-medium text-slate-600 text-right">
+                      Buying Price
+                    </th>
+                  )}
                   <th className="px-4 py-3 font-medium text-slate-600 text-right">
                     Selling Price
                   </th>
@@ -319,9 +329,11 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                   <th className="px-4 py-3 font-medium text-slate-600 text-right">
                     Orders
                   </th>
-                  <th className="px-4 py-3 font-medium text-slate-600 text-center">
-                    Action
-                  </th>
+                  {!cashierView && (
+                    <th className="px-4 py-3 font-medium text-slate-600 text-center">
+                      Action
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -353,37 +365,43 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                             {firstVariant.category}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right text-slate-400">—</td>
+                        {showCosts && (
+                          <td className="px-4 py-3 text-right text-slate-400">—</td>
+                        )}
                         <td className="px-4 py-3 text-right text-slate-400">—</td>
                         <td className="px-4 py-3 text-right font-semibold text-blue-600">
                           {totalQty.toLocaleString()} {firstVariant.unitOfMeasure}
                         </td>
                         <td className="px-4 py-3 text-right text-slate-600">{totalOrders}</td>
-                        <td className="px-4 py-3 text-center">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenAllOrdersModal(firstVariant);
-                            }}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
-                          >
-                            Analytics
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
+                        {!cashierView && (
+                          <td className="px-4 py-3 text-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenAllOrdersModal(firstVariant);
+                              }}
+                              className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
+                            >
+                              Analytics
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        )}
                       </tr>
 
                       {/* Child Rows */}
                       {isExpanded && variants.map((variant) => (
                         <tr
-                          key={variant.inventoryId + '_' + variant.buyingPrice}
+                          key={[variant.inventoryId, variant.buyingPrice, variant.averageUnitPrice].join('_')}
                           className="hover:bg-slate-50 transition-colors group bg-white"
                         >
                           <td className="px-4 py-3 pl-10">
                             <div>
-                              <p className="text-sm text-slate-600">
-                                Buying Price: <span className="font-semibold text-slate-800">{variant.buyingPrice ? variant.buyingPrice.toLocaleString() : '-'} MMK</span>
-                              </p>
+                              {showCosts && (
+                                <p className="text-sm text-slate-600">
+                                  Buying Price: <span className="font-semibold text-slate-800">{variant.buyingPrice ? variant.buyingPrice.toLocaleString() : '-'} MMK</span>
+                                </p>
+                              )}
                               <p className="text-xs text-slate-400">{variant.productCode} • {variant.SKU}</p>
                             </div>
                           </td>
@@ -392,9 +410,11 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                               {variant.category}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-700 font-medium">
-                            {variant.buyingPrice ? variant.buyingPrice.toLocaleString() : '-'} MMK
-                          </td>
+                          {showCosts && (
+                            <td className="px-4 py-3 text-right text-slate-700 font-medium">
+                              {variant.buyingPrice ? variant.buyingPrice.toLocaleString() : '-'} MMK
+                            </td>
+                          )}
                           <td className="px-4 py-3 text-right text-slate-600">
                             {variant.averageUnitPrice.toLocaleString()} MMK
                           </td>
@@ -404,18 +424,20 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                           <td className="px-4 py-3 text-right text-slate-600">
                             {variant.orderCount}
                           </td>
-                          <td className="px-4 py-3 text-center">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenOrdersModal(variant);
-                              }}
-                              className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
-                            >
-                              Analytics
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
+                          {!cashierView && (
+                            <td className="px-4 py-3 text-center">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenOrdersModal(variant);
+                                }}
+                                className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
+                              >
+                                Analytics
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </React.Fragment>

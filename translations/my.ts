@@ -788,6 +788,7 @@ export const my = {
     failedToLoadTransfer: "လွှဲပြောင်းမှုများ မအောင်မြင်ပါ",
   },
   reports: {
+    storefrontRequired: "အရောင်းစာရင်းအင်း ကြည့်နိုင်ဖို့ သင့်အကောင့်အတွက် ဆိုင်ခွဲသတ်မှတ်ပေးရန် တာဝန်ရှိသူကို ဆက်သွယ်ပါ။",
     title: "အစီရင်ခံစာများ",
     storefrontSales: "ဆိုင်ခန်း POS",
     directSale: "တိုက်ရိုက် ရောင်းချမှု",

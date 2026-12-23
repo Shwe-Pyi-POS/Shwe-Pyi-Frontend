@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Loader2, Store } from "lucide-react";
+import { Store } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
+import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   fetchLocationProfiles,
@@ -34,6 +36,7 @@ import {
   StorefrontStockItem,
 } from "../services/Storefront/fetchStorefrontStock";
 import { fetchExpenses } from "../services/Expense/fetchExpenses";
+import { fetchActiveStorefronts } from "../services/Storefront/fetchStorefrontProfiles";
 import {
   fetchFOCOrders,
   fetchAllStorefrontsFOCOrders,
@@ -43,15 +46,13 @@ import {
   ReportsHeader,
   ReportsDataSource,
 } from "../components/Reports/ReportsHeader";
-import { ReportTabs } from "../components/Reports/ReportTabs";
+import { ReportTabs, type TabType } from "../components/Reports/ReportTabs";
 import { OverallReportTab } from "../components/Reports/OverallReportTab";
 import { PaidOrdersTab } from "../components/Reports/PaidOrdersTab";
 import { CreditOrdersTab } from "../components/Reports/CreditOrdersTab";
 import { SaleStatisticsTab } from "../components/Reports/SaleStatisticsTab";
 import { TotalRevenueTab } from "../components/Reports/TotalRevenueTab";
 import { FOCTab } from "../components/Reports/FOCTab";
-
-type TabType = "overall" | "paid" | "credit" | "statistics" | "revenue" | "foc";
 
 // Helper function to get today's date
 const getToday = () => {
@@ -61,6 +62,35 @@ const getToday = () => {
 };
 
 export const Reports: React.FC = () => {
+  const { t } = useLanguage();
+  let admin;
+  try {
+    admin = JSON.parse(localStorage.getItem("adminData") || "null");
+  } catch {
+    return <Navigate to="/" replace />;
+  }
+  if (admin?.role === "cashier") {
+    const location = admin.locationId;
+    if (location != null && (!location._id || location.type !== "storefront")) {
+      return <p className="p-6">{t("reports.storefrontRequired")}</p>;
+    }
+    return <ReportsPage key={location?._id ?? "all"} statisticsOnly cashierStorefront={location ?? undefined} />;
+  }
+  if (admin?.role !== "owner" && admin?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+  return <ReportsPage />;
+};
+
+interface ReportsPageProps {
+  statisticsOnly?: boolean;
+  cashierStorefront?: LocationProfile;
+}
+
+const ReportsPage: React.FC<ReportsPageProps> = ({
+  statisticsOnly = false,
+  cashierStorefront,
+}) => {
   const [storefronts, setStorefronts] = useState<LocationProfile[]>([]);
   const [saleReports, setSaleReports] = useState<SaleReportResponse[]>([]);
   const [allStorefrontsReport, setAllStorefrontsReport] =
@@ -99,10 +129,13 @@ export const Reports: React.FC = () => {
   const [loadingPaidOrders, setLoadingPaidOrders] = useState(false);
   const [loadingCreditOrders, setLoadingCreditOrders] = useState(false);
   const [loadingStatistics, setLoadingStatistics] = useState(false);
+  const statisticsRequest = React.useRef(0);
   const [loadingRevenue, setLoadingRevenue] = useState(false);
   const [loadingFOC, setLoadingFOC] = useState(false);
-  const [selectedStorefront, setSelectedStorefront] = useState<string>("all");
-  const [activeTab, setActiveTab] = useState<TabType>("overall");
+  const [locationId, setSelectedStorefront] = useState("all");
+  const [selectedTab, setActiveTab] = useState<TabType>("overall");
+  const selectedStorefront = cashierStorefront?._id ?? locationId;
+  const activeTab = statisticsOnly ? "statistics" : selectedTab;
   // Initialize dates to today
   const [startDate, setStartDate] = useState<Date | null>(getToday());
   const [endDate, setEndDate] = useState<Date | null>(getToday());
@@ -123,6 +156,20 @@ export const Reports: React.FC = () => {
 
   const selectedLocation = storefronts.find((sf) => sf._id === selectedStorefront);
   const isWarehouse = selectedLocation?.type === "warehouse";
+
+  // The cashier view never loads Overall, which normally populates the location picker.
+  useEffect(() => {
+    if (!statisticsOnly || cashierStorefront) return;
+    let cancelled = false;
+    fetchActiveStorefronts()
+      .then((locations) => {
+        if (!cancelled) setStorefronts(locations);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Failed to load storefronts");
+      });
+    return () => { cancelled = true; };
+  }, [statisticsOnly, cashierStorefront]);
 
   useEffect(() => {
     if (isWarehouse && activeTab !== "overall") {
@@ -158,7 +205,7 @@ export const Reports: React.FC = () => {
       } else if (activeTab === "credit") {
         loadAllStorefrontsCreditOrdersReport();
       } else if (activeTab === "statistics") {
-        loadAllStorefrontsProductSalesStatistics();
+        loadProductSalesStatistics();
       } else if (activeTab === "revenue") {
         loadRevenueData();
       } else if (activeTab === "foc") {
@@ -363,48 +410,25 @@ export const Reports: React.FC = () => {
   };
 
   const loadProductSalesStatistics = async () => {
-    if (selectedStorefront === "all") return;
-
+    // Ignore stale responses when switching branches or date ranges quickly.
+    const request = ++statisticsRequest.current;
     setLoadingStatistics(true);
     try {
-      const startDateStr = formatDateForAPI(startDate);
-      const endDateStr = formatDateForAPI(endDate);
-
-      const response = await fetchProductSalesStatistics(
-        selectedStorefront,
-        startDateStr,
-        endDateStr,
-        reportSaleType,
-      );
-      setProductSalesStatistics(response);
+      const start = formatDateForAPI(startDate);
+      const end = formatDateForAPI(endDate);
+      const all = selectedStorefront === "all";
+      const response = all
+        ? await fetchAllStorefrontsProductSalesStatistics(start, end, reportSaleType)
+        : await fetchProductSalesStatistics(selectedStorefront, start, end, reportSaleType);
+      if (request !== statisticsRequest.current) return;
+      if (all) setAllStorefrontsProductSalesStatistics(response);
+      else setProductSalesStatistics(response);
     } catch (error) {
+      if (request !== statisticsRequest.current) return;
       console.error("Error loading product sales statistics:", error);
       toast.error("Failed to load product sales statistics");
     } finally {
-      setLoadingStatistics(false);
-    }
-  };
-
-  const loadAllStorefrontsProductSalesStatistics = async () => {
-    setLoadingStatistics(true);
-    try {
-      const startDateStr = formatDateForAPI(startDate);
-      const endDateStr = formatDateForAPI(endDate);
-
-      const response = await fetchAllStorefrontsProductSalesStatistics(
-        startDateStr,
-        endDateStr,
-        reportSaleType,
-      );
-      setAllStorefrontsProductSalesStatistics(response);
-    } catch (error) {
-      console.error(
-        "Error loading all storefronts product sales statistics:",
-        error,
-      );
-      toast.error("Failed to load all storefronts product sales statistics");
-    } finally {
-      setLoadingStatistics(false);
+      if (request === statisticsRequest.current) setLoadingStatistics(false);
     }
   };
 
@@ -575,6 +599,7 @@ export const Reports: React.FC = () => {
   };
 
   const handleTabChange = (tab: TabType) => {
+    if (statisticsOnly) return;
     setActiveTab(tab);
     // Logic to reset date if switching away from revenue or to revenue handled by user choice or default
     // We don't force fixed start date anymore.
@@ -584,8 +609,6 @@ export const Reports: React.FC = () => {
         loadPaidOrdersReport();
       } else if (tab === "credit" && !creditOrdersReport) {
         loadCreditOrdersReport();
-      } else if (tab === "statistics" && !productSalesStatistics) {
-        loadProductSalesStatistics();
       } else if (
         tab === "revenue" &&
         (storefrontStock.length === 0 ||
@@ -600,11 +623,6 @@ export const Reports: React.FC = () => {
       } else if (tab === "credit" && !allStorefrontsCreditOrdersReport) {
         loadAllStorefrontsCreditOrdersReport();
       } else if (
-        tab === "statistics" &&
-        !allStorefrontsProductSalesStatistics
-      ) {
-        loadAllStorefrontsProductSalesStatistics();
-      } else if (
         tab === "revenue" &&
         (allStorefrontsStock.length === 0 ||
           !allStorefrontsCreditOrdersReport ||
@@ -616,7 +634,7 @@ export const Reports: React.FC = () => {
   };
 
   const handleRefresh = () => {
-    loadReports();
+    if (!statisticsOnly) loadReports();
     if (activeTab === "overall") {
       loadOverallProfitDetails();
     } else if (activeTab === "paid") {
@@ -632,11 +650,7 @@ export const Reports: React.FC = () => {
         loadCreditOrdersReport();
       }
     } else if (activeTab === "statistics") {
-      if (selectedStorefront === "all") {
-        loadAllStorefrontsProductSalesStatistics();
-      } else {
-        loadProductSalesStatistics();
-      }
+      loadProductSalesStatistics();
     } else if (activeTab === "revenue") {
       loadRevenueData();
     }
@@ -706,11 +720,12 @@ export const Reports: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
       <ReportsHeader
-        storefronts={storefronts}
+        storefronts={cashierStorefront ? [cashierStorefront] : storefronts}
+        fixedStorefront={!!cashierStorefront}
         selectedStorefront={selectedStorefront}
         onStorefrontChange={setSelectedStorefront}
         onRefresh={handleRefresh}
-        loading={loading}
+        loading={statisticsOnly ? loadingStatistics : loading}
         startDate={startDate}
         endDate={endDate}
         onDateRangeChange={handleDateRangeChange}
@@ -718,7 +733,7 @@ export const Reports: React.FC = () => {
         onReportDataSourceChange={setReportsDataSource}
       />
 
-      <ReportTabs activeTab={activeTab} onTabChange={handleTabChange} isWarehouse={isWarehouse} />
+      <ReportTabs activeTab={activeTab} onTabChange={handleTabChange} statisticsOnly={statisticsOnly} />
 
       {/* Overall Tab */}
       {activeTab === "overall" && (
@@ -761,6 +776,7 @@ export const Reports: React.FC = () => {
       {/* Sale Statistics Tab */}
       {activeTab === "statistics" && (
         <SaleStatisticsTab
+          cashierView={statisticsOnly}
           onOrderUpdate={handleRefresh}
           productSalesStatistics={
             selectedStorefront === "all"
