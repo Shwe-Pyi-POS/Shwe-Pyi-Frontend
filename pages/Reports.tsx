@@ -777,6 +777,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
       {activeTab === "statistics" && (
         <SaleStatisticsTab
           cashierView={statisticsOnly}
+          saleType={reportSaleType}
           onOrderUpdate={handleRefresh}
           productSalesStatistics={
             selectedStorefront === "all"

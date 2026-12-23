@@ -16,17 +16,15 @@ import {
   ProductSalesStatisticsResponse,
   ProductSalesData,
 } from "../../services/Reports/fetchProductSalesStatistics";
-import {
-  fetchOrders,
-  Order,
-  OrderPagination,
-} from "../../services/Order/fetchOrders";
+import type { Order, OrderPagination } from "../../services/Order/fetchOrders";
+import { fetchProductSalesOrders } from "../../services/Reports/fetchProductSalesOrders";
 import { Modal } from "../Modal";
 import { OrderDetailModal } from "../Orders/OrderDetailModal";
 import { OrdersPagination } from "../Orders/OrdersPagination";
 
 interface SaleStatisticsTabProps {
   cashierView: boolean;
+  saleType: "storefront" | "direct-sale" | null;
   onOrderUpdate: () => void;
   productSalesStatistics: ProductSalesStatisticsResponse | null;
   loading: boolean;
@@ -37,6 +35,7 @@ interface SaleStatisticsTabProps {
 
 export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
   cashierView,
+  saleType,
   onOrderUpdate,
   productSalesStatistics,
   loading,
@@ -46,7 +45,8 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
 }) => {
   const [selectedProduct, setSelectedProduct] =
     React.useState<ProductSalesData | null>(null);
-  const [isModalOpen, setIsModalOpen] = React.useState(false);
+  const [singlePrice, setSinglePrice] = React.useState(false);
+  const [ordersFailed, setOrdersFailed] = React.useState(false);
   const [modalOrders, setModalOrders] = React.useState<Order[]>([]);
   const [modalPagination, setModalPagination] =
     React.useState<OrderPagination | null>(null);
@@ -66,111 +66,50 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
     return `${year}-${month}-${day}`;
   };
 
-  const loadModalOrders = async (
-    product: ProductSalesData,
-    page: number,
-    limit: number,
-  ) => {
-    setLoadingModalOrders(true);
-    try {
-      const startDateStr = formatDateForAPI(startDate);
-      const endDateStr = formatDateForAPI(endDate);
-
-      const response = await fetchOrders(startDateStr, endDateStr, null, {
-        search: product.productName,
-        storefrontId: selectedStorefront !== "all" ? selectedStorefront : null,
-        page,
-        limit,
-        buyingPrice: product.buyingPrice,
-        unitPrice: product.averageUnitPrice,
-      });
-
-      if (response.success && response.data) {
-        setModalOrders(response.data);
-        setModalPagination(
-          response.pagination ?? {
-            currentPage: page,
-            totalPages: 1,
-            totalItems: response.data.length,
-            itemsPerPage: limit,
-          },
-        );
-      } else {
-        setModalOrders([]);
-        setModalPagination(null);
-      }
-    } catch (error) {
-      console.error("Error fetching product orders:", error);
-      setModalOrders([]);
-      setModalPagination(null);
-    } finally {
-      setLoadingModalOrders(false);
-    }
-  };
-
-  const handleOpenOrdersModal = async (product: ProductSalesData) => {
-    setSelectedProduct(product);
-    setIsModalOpen(true);
-    setModalPage(1);
-    await loadModalOrders(product, 1, modalLimit);
-  };
-
-  const handleOpenAllOrdersModal = async (product: ProductSalesData) => {
-    setSelectedProduct(product);
-    setIsModalOpen(true);
-    setModalPage(1);
-    setLoadingModalOrders(true);
-    try {
-      const startDateStr = formatDateForAPI(startDate);
-      const endDateStr = formatDateForAPI(endDate);
-      const response = await fetchOrders(startDateStr, endDateStr, null, {
-        search: product.productName,
-        storefrontId: selectedStorefront !== "all" ? selectedStorefront : null,
-        page: 1,
-        limit: modalLimit,
-      });
-      if (response.success && response.data) {
-        setModalOrders(response.data);
-        setModalPagination(
-          response.pagination ?? {
-            currentPage: 1,
-            totalPages: 1,
-            totalItems: response.data.length,
-            itemsPerPage: modalLimit,
-          },
-        );
-      } else {
-        setModalOrders([]);
-        setModalPagination(null);
-      }
-    } catch (error) {
-      console.error("Error fetching product orders:", error);
-      setModalOrders([]);
-      setModalPagination(null);
-    } finally {
-      setLoadingModalOrders(false);
-    }
-  };
-
-  const handleModalPageChange = async (page: number) => {
+  React.useEffect(() => {
     if (!selectedProduct) return;
-    setModalPage(page);
-    await loadModalOrders(selectedProduct, page, modalLimit);
-  };
+    const controller = new AbortController();
+    setLoadingModalOrders(true);
+    setOrdersFailed(false);
+    fetchProductSalesOrders({
+      inventoryId: selectedProduct.inventoryId,
+      storefrontId: selectedStorefront === "all" ? undefined : selectedStorefront,
+      startDate: formatDateForAPI(startDate),
+      endDate: formatDateForAPI(endDate),
+      saleType,
+      // Each variant is grouped by its exact selling price before display rounding.
+      unitPrice: singlePrice ? selectedProduct.minUnitPrice : undefined,
+      buyingPrice: singlePrice && !cashierView ? selectedProduct.buyingPrice : undefined,
+      page: modalPage,
+      limit: modalLimit,
+    }, controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        setModalOrders(response.data);
+        setModalPagination(response.pagination ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOrdersFailed(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingModalOrders(false);
+      });
+    return () => controller.abort();
+  }, [selectedProduct, selectedStorefront, startDate, endDate, saleType, singlePrice, cashierView, modalPage, modalLimit]);
 
-  const handleModalLimitChange = async (limit: number) => {
-    if (!selectedProduct) return;
-    setModalLimit(limit);
+  const openOrders = (product: ProductSalesData, byPrice: boolean) => {
     setModalPage(1);
-    await loadModalOrders(selectedProduct, 1, limit);
+    setSinglePrice(byPrice);
+    setLoadingModalOrders(true);
+    setSelectedProduct(product);
   };
 
   const handleCloseOrdersModal = () => {
-    setIsModalOpen(false);
     setSelectedProduct(null);
+    setSelectedViewOrder(null);
+    setIsOrderModalOpen(false);
     setModalOrders([]);
     setModalPagination(null);
-    setModalPage(1);
   };
 
   if (loading) {
@@ -196,15 +135,13 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
 
   const showCosts = !cashierView && totals.totalBuyingCost !== undefined;
 
-  // Group products by productName for accordion display
-  const groupedProducts = products.reduce((acc, product) => {
-    const name = product.productName;
-    if (!acc[name]) acc[name] = [];
-    acc[name].push(product);
-    return acc;
-  }, {} as Record<string, ProductSalesData[]>);
-
-  const productGroupNames = Object.keys(groupedProducts);
+  // Products with the same display name can have different order histories.
+  const groupedProducts = new Map<string, ProductSalesData[]>();
+  for (const product of products) {
+    const variants = groupedProducts.get(product.inventoryId) ?? [];
+    variants.push(product);
+    groupedProducts.set(product.inventoryId, variants);
+  }
 
   return (
     <div className="space-y-6">
@@ -329,33 +266,30 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                   <th className="px-4 py-3 font-medium text-slate-600 text-right">
                     Orders
                   </th>
-                  {!cashierView && (
-                    <th className="px-4 py-3 font-medium text-slate-600 text-center">
-                      Action
-                    </th>
-                  )}
+                  <th className="px-4 py-3 font-medium text-slate-600 text-center">
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {productGroupNames.map((productName) => {
-                  const variants = groupedProducts[productName];
-                  const isExpanded = expandedProduct === productName;
+                {Array.from(groupedProducts, ([inventoryId, variants]) => {
+                  const isExpanded = expandedProduct === inventoryId;
                   const firstVariant = variants[0];
                   const totalQty = variants.reduce((sum, v) => sum + v.totalQuantity, 0);
                   const totalOrders = variants.reduce((sum, v) => sum + v.orderCount, 0);
 
                   return (
-                    <React.Fragment key={productName}>
+                    <React.Fragment key={inventoryId}>
                       {/* Parent Row */}
                       <tr
                         className="hover:bg-slate-50 transition-colors cursor-pointer bg-slate-50/50"
-                        onClick={() => setExpandedProduct(isExpanded ? null : productName)}
+                        onClick={() => setExpandedProduct(isExpanded ? null : inventoryId)}
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${isExpanded ? 'rotate-0' : '-rotate-90'}`} />
                             <div>
-                              <p className="font-medium text-slate-800">{productName}</p>
+                              <p className="font-medium text-slate-800">{firstVariant.productName}</p>
                               <p className="text-xs text-slate-500">{firstVariant.productCode} • {firstVariant.SKU}</p>
                             </div>
                           </div>
@@ -373,20 +307,18 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                           {totalQty.toLocaleString()} {firstVariant.unitOfMeasure}
                         </td>
                         <td className="px-4 py-3 text-right text-slate-600">{totalOrders}</td>
-                        {!cashierView && (
-                          <td className="px-4 py-3 text-center">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenAllOrdersModal(firstVariant);
-                              }}
-                              className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
-                            >
-                              Analytics
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        )}
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openOrders({ ...firstVariant, totalQuantity: totalQty }, false);
+                            }}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
+                          >
+                            Analytics
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
                       </tr>
 
                       {/* Child Rows */}
@@ -424,20 +356,18 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                           <td className="px-4 py-3 text-right text-slate-600">
                             {variant.orderCount}
                           </td>
-                          {!cashierView && (
-                            <td className="px-4 py-3 text-center">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenOrdersModal(variant);
-                                }}
-                                className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
-                              >
-                                Analytics
-                                <ChevronRight className="w-3.5 h-3.5" />
-                              </button>
-                            </td>
-                          )}
+                          <td className="px-4 py-3 text-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openOrders(variant, true);
+                              }}
+                              className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-all font-semibold text-xs border border-primary/20 shadow-sm"
+                            >
+                              Analytics
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </React.Fragment>
@@ -449,9 +379,9 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
         )}
       </div>
 
-      {/* Credit Analytics Modal */}
+      {/* Product orders */}
       <Modal
-        isOpen={isModalOpen}
+        isOpen={!!selectedProduct}
         onClose={handleCloseOrdersModal}
         title={`Recent Orders: ${selectedProduct?.productName || ""}`}
       >
@@ -485,7 +415,7 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                     <p className="text-3xl font-black text-primary">
                       {selectedProduct.totalQuantity.toLocaleString()}{" "}
                       <span className="text-sm text-primary/60 font-bold">
-                        {selectedProduct.unitOfMeasure}s
+                        {selectedProduct.unitOfMeasure}
                       </span>
                     </p>
                   </div>
@@ -498,6 +428,10 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                     Searching Recent Orders...
                   </p>
                 </div>
+              ) : ordersFailed ? (
+                <p role="alert" className="p-6 text-center text-red-700">
+                  Could not load orders. Close this window and try again.
+                </p>
               ) : modalOrders.length === 0 ? (
                 <div className="py-24 text-center bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
                   <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl shadow-slate-200/50 border border-slate-100">
@@ -545,13 +479,14 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                       </thead>
                       <tbody className="divide-y divide-slate-50">
                         {modalOrders.map((order, index) => {
-                          const orderProduct = order.ordersProducts.find(
-                            (p) =>
-                              p.inventoryId._id ===
-                                selectedProduct.inventoryId ||
-                              p.inventoryId?.productName ===
-                                selectedProduct.productName,
+                          const items = order.ordersProducts.filter((item) =>
+                            item.inventoryId?._id === selectedProduct.inventoryId &&
+                            (!singlePrice || (
+                              item.unitPrice === selectedProduct.minUnitPrice &&
+                              (cashierView || item.buyingPrice === selectedProduct.buyingPrice)
+                            )),
                           );
+                          const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
                           return (
                             <tr
                               key={order._id}
@@ -559,7 +494,7 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                             >
                               <td className="px-8 py-6">
                                 <p className="font-black text-slate-800 leading-tight">
-                                  {index + 1}
+                                  {(modalPage - 1) * modalLimit + index + 1}
                                 </p>
                               </td>
                               <td className="px-8 py-6">
@@ -583,32 +518,32 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                                   </div>
                                 ) : (
                                   <span className="text-slate-400 italic">
-                                    Cash Customer
+                                    {order.customerName || "Cash Customer"}
                                   </span>
                                 )}
                               </td>
                               <td className="px-8 py-6 text-right font-black text-blue-600">
-                                {orderProduct?.quantity || 0}
-                                {orderProduct?.baseQuantity != null &&
-                                  orderProduct.baseQuantity !==
-                                    orderProduct.quantity && (
-                                    <span className="block text-[10px] text-slate-400 font-normal">
-                                      ({orderProduct.baseQuantity} base)
-                                    </span>
-                                  )}
+                                {items.map((item, i) => (
+                                  <div key={item._id ?? i}>
+                                    {item.quantity}
+                                    {item.baseQuantity != null && item.baseQuantity !== item.quantity && (
+                                      <span className="text-xs text-slate-500"> ({item.baseQuantity} base)</span>
+                                    )}
+                                  </div>
+                                ))}
                               </td>
                               <td className="px-8 py-6 text-center text-slate-600 text-sm">
-                                {orderProduct?.unit ||
-                                  selectedProduct.unitOfMeasure}
+                                {items.map((item, i) => (
+                                  <div key={item._id ?? i}>{item.unit || selectedProduct.unitOfMeasure}</div>
+                                ))}
                               </td>
                               <td className="px-8 py-6 text-right text-slate-600">
-                                {orderProduct?.unitPrice.toLocaleString()}
+                                {items.map((item, i) => (
+                                  <div key={item._id ?? i}>{item.unitPrice.toLocaleString()}</div>
+                                ))}
                               </td>
                               <td className="px-8 py-6 text-right font-bold text-green-600">
-                                {(
-                                  (orderProduct?.quantity || 0) *
-                                  (orderProduct?.unitPrice || 0)
-                                ).toLocaleString()}
+                                {total.toLocaleString()}
                               </td>
                               <td className="px-8 py-6 text-center">
                                 <button
@@ -644,8 +579,8 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
                     {modalPagination && modalPagination.totalPages > 1 && (
                       <OrdersPagination
                         pagination={modalPagination}
-                        onPageChange={handleModalPageChange}
-                        onLimitChange={handleModalLimitChange}
+                        onPageChange={setModalPage}
+                        onLimitChange={(limit) => { setModalLimit(limit); setModalPage(1); }}
                       />
                     )}
                   </div>
@@ -656,6 +591,7 @@ export const SaleStatisticsTab: React.FC<SaleStatisticsTabProps> = ({
         </div>
 
         <OrderDetailModal
+          readOnly={cashierView}
           isOpen={isOrderModalOpen}
           order={selectedViewOrder}
           loading={false}

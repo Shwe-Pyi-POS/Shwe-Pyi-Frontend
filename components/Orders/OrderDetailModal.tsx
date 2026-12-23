@@ -49,6 +49,7 @@ interface OrderDetailModalProps {
   order: Order | null;
   onClose: () => void;
   onOrderUpdate?: () => void;
+  readOnly?: boolean;
 }
 
 export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
@@ -57,6 +58,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
   order,
   onClose,
   onOrderUpdate,
+  readOnly = false,
 }) => {
   // console.log("orderdetail", order);
   const { t } = useLanguage();
@@ -71,7 +73,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
   const [showCreditPaymentModal, setShowCreditPaymentModal] = useState(false);
 
   const isCashier = userRole === "cashier";
-  const showItemActions = order && !order.isDeleted && order.orderStatus === "completed" &&
+  const showItemActions = !readOnly && order && !order.isDeleted && order.orderStatus === "completed" &&
     (userRole === "owner" || isCashier);
   const itemsLocked = isCashier && order && (
     order._id === deniedOrderId || getYangonDate(new Date(order.createdAt)) !== today
@@ -448,7 +450,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                   <Package className="w-4 h-4" />
                   Order Items
                 </h4>
-                <div className="border rounded-lg overflow-hidden">
+                <div className="border rounded-lg overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-slate-50">
                       <tr>
@@ -534,7 +536,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                         <span className="font-medium">
                           +{order.transportFee?.toLocaleString()} MMK
                         </span>
-                        {userRole === "owner" && (
+                        {!readOnly && userRole === "owner" && (
                           <button
                             onClick={() => setShowTransportFeeModal(true)}
                             className="p-1 text-purple-400 hover:text-purple-600 hover:bg-purple-50 rounded transition-colors"
@@ -546,7 +548,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                       </div>
                     </div>
                   ) : (
-                    userRole === "owner" && (
+                    !readOnly && userRole === "owner" && (
                       <div className="flex justify-between items-center">
                         <span className="text-slate-500">Transport Fee</span>
                         <button
@@ -625,7 +627,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                       </span>
                     </div>
                   )}
-                  {isCreditOrder && (
+                  {isCreditOrder && !readOnly && (
                     canPayCredit ? (
                       <div className="pt-3 border-t">
                         <button

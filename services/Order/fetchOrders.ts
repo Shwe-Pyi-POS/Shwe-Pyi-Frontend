@@ -13,6 +13,7 @@ export interface OrderProduct {
   quantity: number;
   unit?: string;
   unitPrice: number;
+  buyingPrice?: number;
   factor?: number;
   baseQuantity?: number;
   _id: string;
